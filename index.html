@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#ea580c" />
+  <link rel="manifest" href="manifest.json" />
+  <title>TalkApp</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overscroll-behavior-y: none;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(234, 88, 12, 0.55); }
+      70% { transform: scale(1.05); box-shadow: 0 0 0 18px rgba(234, 88, 12, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(234, 88, 12, 0); }
+    }
+    .listening-pulse {
+      animation: pulseRing 1.5s infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+  <header class="bg-gradient-to-r from-orange-600 to-amber-600 text-white px-4 py-3 shadow-md">
+    <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight">TalkApp</h1>
+        <p id="statusBar" class="text-xs text-orange-100">Ready • Tap a speaker button to talk</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="testAudioBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold transition">
+          Test Audio
+        </button>
+        <button id="clearChatBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold transition">
+          Clear
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="bg-white border-b border-slate-200 px-4 py-3 shadow-sm">
+    <div class="max-w-xl mx-auto grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+      <div>
+        <label for="langASelect" class="block text-[11px] font-bold uppercase tracking-wider text-orange-600 mb-1">
+          Speaker A
+        </label>
+        <select id="langASelect" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium focus:border-orange-500 focus:outline-none"></select>
+        <input id="customLangA" type="text" placeholder="Custom language A..." class="hidden mt-1.5 w-full rounded-xl border border-orange-300 bg-orange-50/50 px-3 py-1.5 text-sm focus:border-orange-500 focus:outline-none" />
+      </div>
+
+      <button id="swapLangsBtn" type="button" aria-label="Swap languages" class="mb-0.5 h-10 w-10 rounded-full border border-slate-300 bg-white hover:bg-slate-100 flex items-center justify-center text-slate-700 font-bold shadow-xs transition">
+        ⇄
+      </button>
+
+      <div>
+        <label for="langBSelect" class="block text-[11px] font-bold uppercase tracking-wider text-teal-700 mb-1">
+          Speaker B
+        </label>
+        <select id="langBSelect" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium focus:border-teal-600 focus:outline-none"></select>
+        <input id="customLangB" type="text" placeholder="Custom language B..." class="hidden mt-1.5 w-full rounded-xl border border-teal-300 bg-teal-50/50 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none" />
+      </div>
+    </div>
+  </section>
+
+  <main id="transcriptFeed" class="flex-1 max-w-xl w-full mx-auto px-4 py-4 space-y-3 overflow-y-auto">
+    <div id="emptyState" class="rounded-2xl bg-white border border-dashed border-slate-300 p-6 text-center text-slate-500 text-sm">
+      Tap <strong>Speaker A</strong> or <strong>Speaker B</strong> below to speak. TalkApp translates and speaks the result aloud.
+    </div>
+  </main>
+
+  <section id="typeDrawer" class="hidden bg-white border-t border-slate-200 px-4 py-3">
+    <div class="max-w-xl mx-auto space-y-2">
+      <div class="flex items-center justify-between text-xs text-slate-600">
+        <span id="typeSpeakerLabel" class="font-semibold">Typing for Speaker A</span>
+        <button id="closeTypeDrawerBtn" type="button" class="text-slate-500 hover:text-slate-800 font-semibold">Close</button>
+      </div>
+      <div class="flex gap-2">
+        <input id="manualTextInput" type="text" placeholder="Tap keyboard mic or type message..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none" />
+        <button id="sendManualBtn" type="button" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold">
+          Translate
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <footer class="bg-white border-t border-slate-200 px-4 pt-3 pb-4 shadow-lg">
+    <div class="max-w-xl mx-auto space-y-2">
+      <div class="grid grid-cols-2 gap-3">
+        <button id="speakABtn" type="button" class="rounded-2xl bg-orange-600 hover:bg-orange-700 active:scale-[0.99] text-white py-4 px-3 flex flex-col items-center justify-center shadow transition">
+          <span class="text-xl mb-1">🎙️</span>
+          <span id="btnLabelA" class="text-sm font-bold">English</span>
+          <span class="text-[11px] text-orange-100">Tap to Speak</span>
+        </button>
+        <button id="speakBBtn" type="button" class="rounded-2xl bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white py-4 px-3 flex flex-col items-center justify-center shadow transition">
+          <span class="text-xl mb-1">🎙️</span>
+          <span id="btnLabelB" class="text-sm font-bold">Hindi</span>
+          <span class="text-[11px] text-teal-100">Tap to Speak</span>
+        </button>
+      </div>
+      <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+        <span>Tap your button, speak, then tap Done.</span>
+        <button id="openTypeDrawerBtn" type="button" class="underline font-semibold text-slate-700 hover:text-orange-600">
+          Type instead
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="listenModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 text-white flex flex-col items-center justify-between p-6">
+    <div class="w-full max-w-md flex items-center justify-between text-sm text-slate-300">
+      <span id="modalSpeakerBadge" class="px-3 py-1 rounded-full bg-orange-600 text-white font-semibold">Speaker A</span>
+      <span id="listenTimer" class="font-mono text-base">0:00</span>
+    </div>
+
+    <div class="w-full max-w-md text-center space-y-4">
+      <div class="mx-auto w-24 h-24 rounded-full bg-orange-600/20 border-2 border-orange-500 flex items-center justify-center text-4xl listening-pulse">
+        🎙️
+      </div>
+      <p id="listenStatusText" class="text-base font-medium text-slate-100">Listening...</p>
+      <p id="livePreviewText" class="min-h-[3.5rem] rounded-2xl bg-white/10 p-3 text-sm text-amber-200"></p>
+    </div>
+
+    <div class="w-full max-w-md grid grid-cols-2 gap-3">
+      <button id="cancelListenBtn" type="button" class="py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 font-semibold text-sm">
+        Cancel
+      </button>
+      <button id="finishListenBtn" type="button" class="py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-sm">
+        Done &amp; Translate
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const LANGUAGES = [
+      { name: "English", label: "English", code: "en" },
+      { name: "Kiswahili", label: "Kiswahili (Swahili)", code: "sw" },
+      { name: "Hindi", label: "Hindi (हिन्दी)", code: "hi" },
+      { name: "Arabic", label: "Arabic (العربية)", code: "ar" },
+      { name: "Tamil", label: "Tamil (தமிழ்)", code: "ta" },
+      { name: "Telugu", label: "Telugu (తెలుగు)", code: "te" },
+      { name: "Malayalam", label: "Malayalam (മലയാളം)", code: "ml" },
+      { name: "Gujarati", label: "Gujarati (ગુજરાતી)", code: "gu" },
+      { name: "Punjabi", label: "Punjabi (ਪੰਜਾਬੀ)", code: "pa" },
+      { name: "Urdu", label: "Urdu (اردو)", code: "ur" }
+    ];
+
+    const state = {
+      activeSpeaker: "A",
+      typeSpeaker: "A",
+      recognition: null,
+      transcript: "",
+      timerInterval: null,
+      seconds: 0,
+      audioPlayer: new Audio()
+    };
+
+    function setStatus(msg) {
+      const el = document.getElementById("statusBar");
+      if (el) el.textContent = msg;
+    }
+
+    function populateSelect(selectEl, defaultName) {
+      selectEl.innerHTML = "";
+      for (const lang of LANGUAGES) {
+        const opt = document.createElement("option");
+        opt.value = lang.name;
+        opt.textContent = lang.label;
+        if (lang.name === defaultName) opt.selected = true;
+        selectEl.appendChild(opt);
+      }
+      const otherOpt = document.createElement("option");
+      otherOpt.value = "custom";
+      otherOpt.textContent = "Other (Custom Language)...";
+      selectEl.appendChild(otherOpt);
+    }
+
+    function getLangName(speaker) {
+      const sel = document.getElementById(speaker === "A" ? "langASelect" : "langBSelect");
+      const cust = document.getElementById(speaker === "A" ? "customLangA" : "customLangB");
+      if (!sel) return "English";
+      if (sel.value === "custom") {
+        return (cust && cust.value.trim()) || "English";
+      }
+      return sel.value;
+    }
+
+    function getLangCode(name) {
+      const exact = LANGUAGES.find((l) => l.name.toLowerCase() === name.toLowerCase());
+      if (exact) return exact.code;
+      const lower = name.toLowerCase();
+      if (lower.includes("swahili") || lower.includes("kiswahili")) return "sw";
+      if (lower.includes("hindi")) return "hi";
+      if (lower.includes("arab")) return "ar";
+      if (lower.includes("tamil")) return "ta";
+      if (lower.includes("telugu")) return "te";
+      if (lower.includes("malayalam")) return "ml";
+      if (lower.includes("gujarati")) return "gu";
+      if (lower.includes("punjabi")) return "pa";
+      if (lower.includes("urdu")) return "ur";
+      return "en";
+    }
+
+    function syncUI() {
+      const selA = document.getElementById("langASelect");
+      const selB = document.getElementById("langBSelect");
+      document.getElementById("customLangA").classList.toggle("hidden", selA.value !== "custom");
+      document.getElementById("customLangB").classList.toggle("hidden", selB.value !== "custom");
+      document.getElementById("btnLabelA").textContent = getLangName("A");
+      document.getElementById("btnLabelB").textContent = getLangName("B");
+    }
+
+    function playFallbackAudio(text, code) {
+      try {
+        const url =
+          "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" +
+          encodeURIComponent(code) +
+          "&q=" +
+          encodeURIComponent(text.slice(0, 200));
+        state.audioPlayer.src = url;
+        state.audioPlayer.play().catch(() => {});
+      } catch (e) {}
+    }
+
+    function speakText(text, langName) {
+      if (!text) return;
+      const code = getLangCode(langName);
+      try {
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = code;
+          utter.rate = 0.98;
+          const voices = window.speechSynthesis.getVoices();
+          const match = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(code));
+          if (match) utter.voice = match;
+          utter.onstart = () => setStatus("Speaking (" + langName + ")...");
+          utter.onend = () => setStatus("Ready • Tap a speaker button to talk");
+          utter.onerror = () => playFallbackAudio(text, code);
+          window.speechSynthesis.speak(utter);
+          return;
+        }
+      } catch (e) {}
+      playFallbackAudio(text, code);
+    }
+
+    async function translateText(sourceText, fromLang, toLang) {
+      const fromCode = getLangCode(fromLang);
+      const toCode = getLangCode(toLang);
+      const url =
+        "https://api.mymemory.translated.net/get?q=" +
+        encodeURIComponent(sourceText) +
+        "&langpair=" +
+        encodeURIComponent(fromCode + "|" + toCode);
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Network error");
+      const data = await res.json();
+      const translated = data && data.responseData && data.responseData.translatedText;
+      if (!translated) throw new Error("Empty translation");
+      return translated;
+    }
+
+    function appendMessageCard(speaker, fromLang, toLang, originalText, translatedText) {
+      const feed = document.getElementById("transcriptFeed");
+      const empty = document.getElementById("emptyState");
+      if (empty) empty.remove();
+
+      const card = document.createElement("div");
+      card.className = "rounded-2xl bg-white border border-slate-200 p-4 shadow-sm space-y-2.5";
+
+      const badgeColor = speaker === "A" ? "bg-orange-100 text-orange-800" : "bg-teal-100 text-teal-800";
+      const headerRow = document.createElement("div");
+      const badge = document.createElement("span");
+      badge.className = "text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full " + badgeColor;
+      badge.textContent = "Speaker " + speaker + " • " + fromLang;
+      headerRow.appendChild(badge);
+
+      const origP = document.createElement("p");
+      origP.className = "text-sm text-slate-600 italic";
+      origP.textContent = '"' + originalText + '"';
+
+      const divider = document.createElement("div");
+      divider.className = "border-t border-slate-100 pt-2 flex items-start justify-between gap-2";
+
+      const transBlock = document.createElement("div");
+      const targetLabel = document.createElement("div");
+      targetLabel.className = "text-[11px] font-bold uppercase text-slate-400";
+      targetLabel.textContent = toLang;
+      const transP = document.createElement("p");
+      transP.className = "text-base font-semibold text-slate-900 mt-0.5";
+      transP.textContent = translatedText;
+      transBlock.appendChild(targetLabel);
+      transBlock.appendChild(transP);
+
+      const replayBtn = document.createElement("button");
+      replayBtn.type = "button";
+      replayBtn.className = "shrink-0 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold";
+      replayBtn.textContent = "🔊 Replay";
+      replayBtn.addEventListener("click", () => speakText(translatedText, toLang));
+
+      divider.appendChild(transBlock);
+      divider.appendChild(replayBtn);
+
+      card.appendChild(headerRow);
+      card.appendChild(origP);
+      card.appendChild(divider);
+      feed.appendChild(card);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    async function processMessage(speaker, rawText) {
+      const text = (rawText || "").trim();
+      if (!text) {
+        setStatus("No speech detected. Try again or tap Type instead.");
+        return;
+      }
+      const fromLang = getLangName(speaker);
+      const toLang = getLangName(speaker === "A" ? "B" : "A");
+      setStatus("Translating " + fromLang + " → " + toLang + "...");
+
+      try {
+        const translated = await translateText(text, fromLang, toLang);
+        appendMessageCard(speaker, fromLang, toLang, text, translated);
+        speakText(translated, toLang);
+        setStatus("Ready • Tap a speaker button to talk");
+      } catch (err) {
+        appendMessageCard(speaker, fromLang, toLang, text, "Translation failed. Check your connection and try again.");
+        setStatus("Translation failed");
+      }
+    }
+
+    function openTypeDrawer(speaker) {
+      state.typeSpeaker = speaker;
+      document.getElementById("typeSpeakerLabel").textContent =
+        "Typing for Speaker " + speaker + " (" + getLangName(speaker) + ")";
+      document.getElementById("typeDrawer").classList.remove("hidden");
+      document.getElementById("manualTextInput").focus();
+    }
+
+    function startListening(speaker) {
+      state.activeSpeaker = speaker;
+      state.transcript = "";
+      state.seconds = 0;
+
+      const langName = getLangName(speaker);
+      const badge = document.getElementById("modalSpeakerBadge");
+      badge.textContent = "Speaker " + speaker + " • " + langName;
+      badge.className =
+        "px-3 py-1 rounded-full text-white font-semibold " +
+        (speaker === "A" ? "bg-orange-600" : "bg-teal-700");
+
+      document.getElementById("listenTimer").textContent = "0:00";
+      document.getElementById("livePreviewText").textContent = "";
+      document.getElementById("listenStatusText").textContent = "Listening in " + langName + "...";
+      document.getElementById("listenModal").classList.remove("hidden");
+
+      clearInterval(state.timerInterval);
+      state.timerInterval = setInterval(() => {
+        state.seconds += 1;
+        const mins = Math.floor(state.seconds / 60);
+        const secs = String(state.seconds % 60).padStart(2, "0");
+        document.getElementById("listenTimer").textContent = mins + ":" + secs;
+      }, 1000);
+
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SpeechRec) {
+        try {
+          const rec = new SpeechRec();
+          rec.lang = getLangCode(langName);
+          rec.interimResults = true;
+          rec.continuous = true;
+          rec.onresult = (event) => {
+            let combined = "";
+            for (let i = 0; i < event.results.length; i++) {
+              combined += event.results[i][0].transcript + " ";
+            }
+            state.transcript = combined.trim();
+            document.getElementById("livePreviewText").textContent = state.transcript;
+          };
+          rec.onerror = () => {
+            document.getElementById("listenStatusText").textContent =
+              "Mic unavailable here — tap Cancel and use Type instead (keyboard mic).";
+          };
+          rec.start();
+          state.recognition = rec;
+          return;
+        } catch (e) {}
+      }
+
+      document.getElementById("listenStatusText").textContent =
+        "Speech API unavailable — tap Cancel and use Type instead (keyboard mic).";
+    }
+
+    function stopListening(shouldTranslate) {
+      clearInterval(state.timerInterval);
+      if (state.recognition) {
+        try { state.recognition.stop(); } catch (e) {}
+        state.recognition = null;
+      }
+      document.getElementById("listenModal").classList.add("hidden");
+      if (shouldTranslate) {
+        processMessage(state.activeSpeaker, state.transcript);
+      } else {
+        setStatus("Ready • Tap a speaker button to talk");
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      populateSelect(document.getElementById("langASelect"), "English");
+      populateSelect(document.getElementById("langBSelect"), "Hindi");
+      syncUI();
+
+      document.getElementById("langASelect").addEventListener("change", syncUI);
+      document.getElementById("langBSelect").addEventListener("change", syncUI);
+      document.getElementById("customLangA").addEventListener("input", syncUI);
+      document.getElementById("customLangB").addEventListener("input", syncUI);
+
+      document.getElementById("swapLangsBtn").addEventListener("click", () => {
+        const selA = document.getElementById("langASelect");
+        const selB = document.getElementById("langBSelect");
+        const custA = document.getElementById("customLangA");
+        const custB = document.getElementById("customLangB");
+        [selA.value, selB.value] = [selB.value, selA.value];
+        [custA.value, custB.value] = [custB.value, custA.value];
+        syncUI();
+      });
+
+      document.getElementById("speakABtn").addEventListener("click", () => startListening("A"));
+      document.getElementById("speakBBtn").addEventListener("click", () => startListening("B"));
+      document.getElementById("cancelListenBtn").addEventListener("click", () => stopListening(false));
+      document.getElementById("finishListenBtn").addEventListener("click", () => stopListening(true));
+
+      document.getElementById("openTypeDrawerBtn").addEventListener("click", () => openTypeDrawer("A"));
+      document.getElementById("closeTypeDrawerBtn").addEventListener("click", () => {
+        document.getElementById("typeDrawer").classList.add("hidden");
+      });
+
+      document.getElementById("sendManualBtn").addEventListener("click", () => {
+        const input = document.getElementById("manualTextInput");
+        const val = input.value;
+        input.value = "";
+        document.getElementById("typeDrawer").classList.add("hidden");
+        processMessage(state.typeSpeaker, val);
+      });
+
+      document.getElementById("testAudioBtn").addEventListener("click", () => {
+        speakText("Jambo, audio test successful", "Kiswahili");
+      });
+
+      document.getElementById("clearChatBtn").addEventListener("click", () => {
+        document.getElementById("transcriptFeed").innerHTML =
+          '<div id="emptyState" class="rounded-2xl bg-white border border-dashed border-slate-300 p-6 text-center text-slate-500 text-sm">Tap <strong>Speaker A</strong> or <strong>Speaker B</strong> below to speak. TalkApp translates and speaks the result aloud.</div>';
+        setStatus("Cleared • Ready");
+      });
+    });
+  </script>
+</body>
+</html>
